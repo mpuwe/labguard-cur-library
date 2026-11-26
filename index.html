@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LabGuard — CUR Library Book Management System</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html { font-size: 17px; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Print notice layout */
+    #print-sheet { display: none; }
+
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      #login-screen,
+      #app-shell,
+      #modal-backdrop,
+      #toast-container {
+        display: none !important;
+      }
+      #print-sheet {
+        display: block !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #print-sheet table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      #print-sheet th,
+      #print-sheet td {
+        border: 1px solid #1e293b;
+        padding: 6px 8px;
+        text-align: left;
+      }
+      #print-sheet th {
+        background-color: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-weight: 700;
+      }
+      .print-badge-blacklisted {
+        font-weight: 700;
+        text-decoration: underline;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <section id="login-screen" class="min-h-screen flex items-center justify-center px-4 py-10 relative overflow-hidden bg-blue-950" style="background-image: url('https://uok.ac.rw/wp-content/uploads/2025/06/LIBRARY-scaled.jpg'); background-size: cover; background-position: center;">
+    <!-- Blue-tinted glass overlay over library photo -->
+    <div class="absolute inset-0 bg-gradient-to-br from-blue-950/75 via-blue-900/65 to-indigo-900/60 backdrop-blur-[2px] pointer-events-none"></div>
+    <div class="absolute inset-0 opacity-25 pointer-events-none" style="background-image: radial-gradient(circle at 20% 20%, #60a5fa 0%, transparent 45%), radial-gradient(circle at 80% 80%, #38bdf8 0%, transparent 45%);"></div>
+    <div class="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-white/60 p-7 sm:p-9">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">LabGuard</h1>
+          <p class="text-xs font-semibold text-brand-700">Catholic University of Rwanda (CUR) Library</p>
+        </div>
+      </div>
+
+      <h2 class="text-lg font-semibold text-slate-800 mb-1">Librarian Sign In</h2>
+      <p class="text-sm text-slate-500 mb-6">Enter your admin password to manage loans, lost books, and printed student notices.</p>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-password" class="block text-sm font-medium text-slate-700 mb-1.5">Admin Password</label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Enter librarian password"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-11 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-login-pwd"
+              aria-label="Toggle password visibility"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <svg id="eye-open-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <svg id="eye-closed-icon" class="hidden w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+              </svg>
+            </button>
+          </div>
+          <p id="login-error" class="hidden mt-2 text-xs font-medium text-rose-600"></p>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 px-4 text-sm shadow-sm transition-colors cursor-pointer"
+        >
+          Sign In to LabGuard
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-slate-100 text-center text-xs text-slate-400">
+        Authorized CUR Library Staff Only
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <button type="button" id="mobile-menu-btn" aria-label="Open menu" class="p-1.5 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span class="font-bold text-base tracking-tight">LabGuard</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" data-action="open-print-preview" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-xs font-medium text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Print
+        </button>
+        <button type="button" data-action="open-issue-modal" class="inline-flex items-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-500 px-2.5 py-1.5 text-xs font-semibold text-white">
+          + Issue
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" class="hidden fixed inset-0 z-30 bg-slate-950/60 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:shrink-0 transition-transform duration-200">
+      <div class="px-5 py-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <div>
+            <div class="font-bold text-white text-lg leading-none">LabGuard</div>
+            <div class="text-[11px] text-slate-400 mt-1">CUR Library Console</div>
+          </div>
+        </div>
+        <button type="button" id="close-sidebar-btn" class="lg:hidden p-1 text-slate-400 hover:text-white" aria-label="Close menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <button type="button" data-nav="statistics" class="nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <span>Statistics</span>
+          </span>
+        </button>
+
+        <button type="button" data-nav="loans" class="nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            <span>Borrow &amp; Loans</span>
+          </span>
+          <span id="nav-badge-lent" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+        </button>
+
+        <button type="button" data-nav="lost" class="nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>Lost Books</span>
+          </span>
+          <span id="nav-badge-lost" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300">0</span>
+        </button>
+
+        <button type="button" data-nav="catalog" class="nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <span>Books Catalog</span>
+          </span>
+        </button>
+
+        <button type="button" data-nav="students" class="nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          <span class="flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Students</span>
+          </span>
+          <span id="nav-badge-blacklisted" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-600 text-white">0</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-800 space-y-1.5">
+        <button type="button" data-action="open-settings-modal" class="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Admin Settings
+        </button>
+        <button type="button" id="logout-btn" class="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-300 hover:bg-rose-950/50 hover:text-rose-200 transition-colors cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Desktop Top Bar -->
+      <header class="hidden lg:flex items-center justify-between bg-white border-b border-slate-200 px-7 py-4 sticky top-0 z-20">
+        <div>
+          <h1 id="page-title" class="text-xl font-bold text-slate-900">Library Statistics</h1>
+          <p id="page-subtitle" class="text-xs text-slate-500 mt-0.5">Live inventory overview, borrowed books, and lost-book accountability</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" data-action="open-print-preview" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition-colors cursor-pointer">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            Print Student List
+          </button>
+          <button type="button" data-action="open-issue-modal" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 hover:bg-brand-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Issue Book
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dynamic Content -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto">
+        <!-- Rendered by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL BACKDROP ==================== -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
+    <div id="modal-panel" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+      <!-- Dynamic modal content -->
+    </div>
+  </div>
+
+  <!-- ==================== PRINTABLE NOTICE SHEET (ONLY VISIBLE ON PRINT) ==================== -->
+  <section id="print-sheet"></section>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==================== CONSTANTS & STORAGE ==================== */
+      const STORAGE_KEY = 'labguard_library_v1';
+      const AUTH_KEY = 'labguard_auth_session';
+
+      function getTodayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function addDaysISO(baseIso, days) {
+        const parts = baseIso.split('-').map(Number);
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        d.setDate(d.getDate() + days);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '—';
+        const parts = iso.split('-').map(Number);
+        if (parts.length !== 3) return iso;
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function createSeedData() {
+        const today = getTodayISO();
+        return {
+          adminPassword: 'admin123',
+          books: [
+            { id: 'b1', title: 'Introduction to Algorithms', author: 'Thomas H. Cormen', totalCopies: 6 },
+            { id: 'b2', title: 'Organic Chemistry', author: 'Paula Yurkanis Bruice', totalCopies: 5 },
+            { id: 'b3', title: 'Clean Code', author: 'Robert C. Martin', totalCopies: 4 },
+            { id: 'b4', title: 'Principles of Economics', author: 'N. Gregory Mankiw', totalCopies: 5 },
+            { id: 'b5', title: 'Campbell Biology', author: 'Lisa A. Urry', totalCopies: 6 },
+            { id: 'b6', title: 'University Physics', author: 'Hugh D. Young', totalCopies: 4 },
+          ],
+          students: [
+            { id: 's1', fullName: 'Amina Ndayisaba', classGrade: 'Year 2 — Computer Science', maxBooks: 2, manualBlacklist: false, reviewNote: '' },
+            { id: 's2', fullName: 'Daniel Okafor', classGrade: 'Grade 11 — Science A', maxBooks: 2, manualBlacklist: false, reviewNote: '' },
+            { id: 's3', fullName: 'Priya Deshmukh', classGrade: 'Year 3 — Biology', maxBooks: 2, manualBlacklist: false, reviewNote: '' },
+            { id: 's4', fullName: 'Jean-Paul Habimana', classGrade: 'Grade 12 — Economics', maxBooks: 2, manualBlacklist: false, reviewNote: '' },
+            { id: 's5', fullName: 'Grace Wanjiku', classGrade: 'Year 1 — Physics', maxBooks: 1, manualBlacklist: false, reviewNote: 'Paid after deadline — restricted to 1 book starting from review.' },
+            { id: 's6', fullName: 'Samuel Mensah', classGrade: 'Grade 11 — Science B', maxBooks: 2, manualBlacklist: false, reviewNote: '' },
+          ],
+          loans: [
+            // Active loans (Pending & In Use)
+            {
+              id: 'l1', studentId: 's1', bookId: 'b1',
+              borrowedDate: addDaysISO(today, -5),
+              expectedReturnDate: addDaysISO(today, 9),
+              status: 'in_use',
+              returnedDate: null,
+              lostInfo: null
+            },
+            {
+              id: 'l2', studentId: 's1', bookId: 'b3',
+              borrowedDate: addDaysISO(today, -2),
+              expectedReturnDate: addDaysISO(today, 12),
+              status: 'in_use',
+              returnedDate: null,
+              lostInfo: null
+            },
+            {
+              id: 'l3', studentId: 's2', bookId: 'b2',
+              borrowedDate: addDaysISO(today, -6),
+              expectedReturnDate: addDaysISO(today, 8),
+              status: 'in_use',
+              returnedDate: null,
+              lostInfo: null
+            },
+            // Lost — Pending (Lost & Waiting: informed to pay, before deadline)
+            {
+              id: 'l4', studentId: 's3', bookId: 'b5',
+              borrowedDate: addDaysISO(today, -18),
+              expectedReturnDate: addDaysISO(today, -4),
+              status: 'lost',
+              returnedDate: null,
+              lostInfo: {
+                markedLostDate: addDaysISO(today, -2),
+                paymentDeadline: addDaysISO(today, 5),
+                paymentStatus: 'pending', // 'pending' | 'deadline' | 'paid'
+                paidDate: null,
+                paidAfterDeadline: false,
+                note: 'Student informed to replace or pay before deadline.'
+              }
+            },
+            // Lost — Deadline (Lost & Blacklisted: missed payment deadline)
+            {
+              id: 'l5', studentId: 's4', bookId: 'b4',
+              borrowedDate: addDaysISO(today, -30),
+              expectedReturnDate: addDaysISO(today, -16),
+              status: 'lost',
+              returnedDate: null,
+              lostInfo: {
+                markedLostDate: addDaysISO(today, -14),
+                paymentDeadline: addDaysISO(today, -3),
+                paymentStatus: 'deadline',
+                paidDate: null,
+                paidAfterDeadline: false,
+                note: 'Missed payment deadline — blacklisted pending librarian review.'
+              }
+            },
+            // Lost — Paid after deadline (librarian set 1-book probation on s5)
+            {
+              id: 'l6', studentId: 's5', bookId: 'b6',
+              borrowedDate: addDaysISO(today, -40),
+              expectedReturnDate: addDaysISO(today, -26),
+              status: 'lost',
+              returnedDate: null,
+              lostInfo: {
+                markedLostDate: addDaysISO(today, -24),
+                paymentDeadline: addDaysISO(today, -15),
+                paymentStatus: 'paid',
+                paidDate: addDaysISO(today, -10),
+                paidAfterDeadline: true,
+                note: 'Paid late; librarian reviewed and allowed 1 book limit.'
+              }
+            },
+            // Returned cleanly
+            {
+              id: 'l7', studentId: 's6', bookId: 'b1',
+              borrowedDate: addDaysISO(today, -15),
+              expectedReturnDate: addDaysISO(today, -1),
+              status: 'returned',
+              returnedDate: addDaysISO(today, -3),
+              lostInfo: null
+            }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.books) && Array.isArray(parsed.students) && Array.isArray(parsed.loans)) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // Fallback to seed data in restricted sandbox
+        }
+        return createSeedData();
+      }
+
+      
+      async function apiCall(action, payload = null) {
+        const opts = payload !== null
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+          : { method: 'GET' };
+        const res = await fetch(`api.php?action=${encodeURIComponent(action)}`, opts);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        if (data.state) {
+          state.books = data.state.books || [];
+          state.students = data.state.students || [];
+          state.loans = data.state.loans || [];
+        }
+        return data;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function isAuthenticated() {
+        try {
+          return sessionStorage.getItem(AUTH_KEY) === '1';
+        } catch (e) {
+          return uiState.loggedIn;
+        }
+      }
+
+      function setAuthenticated(val) {
+        uiState.loggedIn = val;
+        try {
+          if (val) sessionStorage.setItem(AUTH_KEY, '1');
+          else sessionStorage.removeItem(AUTH_KEY);
+        } catch (e) {
+          // Ignore
+        }
+      }
+
+      let state = loadState();
+      const uiState = {
+        loggedIn: false,
+        activeView: 'statistics', // 'statistics' | 'loans' | 'lost' | 'catalog' | 'students'
+        loanFilter: 'all',        // 'all' | 'in_use' | 'returned' | 'lost'
+        loanSearch: '',
+        lostFilter: 'all',        // 'all' | 'pending' | 'deadline' | 'paid'
+        catalogSearch: '',
+        studentSearch: '',
+      };
+
+      /* ==================== BUSINESS RULES & HELPERS ==================== */
+
+      // Auto-escalate any 'pending' lost book whose paymentDeadline has passed to 'deadline' (Blacklisted)
+      function syncDeadlines() {
+        const today = getTodayISO();
+        let changed = false;
+        state.loans.forEach((loan) => {
+          if (loan.status === 'lost' && loan.lostInfo && loan.lostInfo.paymentStatus === 'pending') {
+            if (loan.lostInfo.paymentDeadline && loan.lostInfo.paymentDeadline < today) {
+              loan.lostInfo.paymentStatus = 'deadline';
+              changed = true;
+            }
+          }
+        });
+        if (changed) saveState();
+      }
+
+      function getStudentById(id) {
+        return state.students.find((s) => s.id === id) || null;
+      }
+
+      function getBookById(id) {
+        return state.books.find((b) => b.id === id) || null;
+      }
+
+      // Compute book stock metrics
+      function getBookAvailability(bookId) {
+        const book = getBookById(bookId);
+        if (!book) return { total: 0, lent: 0, lostUnpaid: 0, lostPaid: 0, available: 0 };
+        let lent = 0;
+        let lostUnpaid = 0;
+        let lostPaid = 0;
+        state.loans.forEach((l) => {
+          if (l.bookId !== bookId) return;
+          if (l.status === 'in_use') lent += 1;
+          else if (l.status === 'lost') {
+            if (l.lostInfo && l.lostInfo.paymentStatus === 'paid') lostPaid += 1;
+            else lostUnpaid += 1;
+          }
+        });
+        // Unreturned lent + unpaid lost books are out of store
+        const available = Math.max(0, book.totalCopies - lent - lostUnpaid);
+        return { total: book.totalCopies, lent, lostUnpaid, lostPaid, available };
+      }
+
+      // Core student borrowing eligibility rules per user specification:
+      // 1. Default max is 2 books (can be set to 1 by librarian after late-payment review).
+      // 2. If student has ANY unpaid lost book in 'deadline' status (missed deadline or denied) OR manualBlacklist -> BLACKLISTED (0 books allowed until librarian reviews).
+      // 3. If student has a 'lost' book in 'pending' status (waiting before deadline) -> NOT blacklisted; counts toward open slots so they can still come get a 2nd book if under their limit.
+      // 4. Paid on-time lost books do NOT count against limit ("as if nothing happened").
+      // 5. Paid after deadline -> librarian determines limit (2 books, 1 book probation, or keep blacklisted).
+      function evaluateStudentEligibility(studentId) {
+        const student = getStudentById(studentId);
+        if (!student) {
+          return {
+            allowed: false,
+            standing: 'unknown',
+            label: 'Unknown Student',
+            reason: 'Student record not found.',
+            inUseCount: 0,
+            lostPendingCount: 0,
+            lostDeadlineCount: 0,
+            usedSlots: 0,
+            maxLimit: 2
+          };
+        }
+
+        const studentLoans = state.loans.filter((l) => l.studentId === studentId);
+        const inUseCount = studentLoans.filter((l) => l.status === 'in_use').length;
+        const lostPendingCount = studentLoans.filter(
+          (l) => l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus === 'pending'
+        ).length;
+        const lostDeadlineCount = studentLoans.filter(
+          (l) => l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus === 'deadline'
+        ).length;
+
+        const maxLimit = typeof student.maxBooks === 'number' ? student.maxBooks : 2;
+        const usedSlots = inUseCount + lostPendingCount;
+
+        if (lostDeadlineCount > 0 || student.manualBlacklist) {
+          return {
+            allowed: false,
+            standing: 'blacklisted',
+            label: 'Blacklisted',
+            reason: lostDeadlineCount > 0
+              ? `Blocked: student has ${lostDeadlineCount} unpaid lost book(s) past deadline or denied payment. Librarian review required.`
+              : 'Blocked: student is currently blacklisted by librarian review.',
+            inUseCount,
+            lostPendingCount,
+            lostDeadlineCount,
+            usedSlots,
+            maxLimit
+          };
+        }
+
+        if (usedSlots >= maxLimit) {
+          return {
+            allowed: false,
+            standing: maxLimit === 1 ? 'probation_full' : 'at_limit',
+            label: maxLimit === 1 ? 'Probation (Limit Reached)' : 'At Borrowing Limit',
+            reason: `Blocked: student already holds ${usedSlots} of ${maxLimit} allowed book(s). Must return a book before borrowing again.`,
+            inUseCount,
+            lostPendingCount,
+            lostDeadlineCount,
+            usedSlots,
+            maxLimit
+          };
+        }
+
+        if (lostPendingCount > 0) {
+          return {
+            allowed: true,
+            standing: 'waiting',
+            label: 'Lost & Waiting (Eligible)',
+            reason: `Eligible for ${maxLimit - usedSlots} more book(s). Note: student has ${lostPendingCount} lost book(s) pending payment before deadline.`,
+            inUseCount,
+            lostPendingCount,
+            lostDeadlineCount,
+            usedSlots,
+            maxLimit
+          };
+        }
+
+        if (maxLimit === 1) {
+          return {
+            allowed: true,
+            standing: 'probation',
+            label: 'Probation (1 Book Max)',
+            reason: `Eligible for 1 book (librarian post-deadline restriction active).`,
+            inUseCount,
+            lostPendingCount,
+            lostDeadlineCount,
+            usedSlots,
+            maxLimit
+          };
+        }
+
+        return {
+          allowed: true,
+          standing: 'good',
+          label: 'Good Standing',
+          reason: `Eligible: currently holds ${inUseCount} of ${maxLimit} books.`,
+          inUseCount,
+          lostPendingCount,
+          lostDeadlineCount,
+          usedSlots,
+          maxLimit
+        };
+      }
+
+      // Compute exact printable notice status label per user spec
+      function getConcernedStatusLabel(loan) {
+        if (loan.status === 'in_use') return 'Pending & In Use';
+        if (loan.status === 'lost' && loan.lostInfo) {
+          if (loan.lostInfo.paymentStatus === 'pending') return 'Lost & Waiting';
+          if (loan.lostInfo.paymentStatus === 'deadline') return 'Lost & Blacklisted';
+        }
+        return null;
+      }
+
+      // All students who currently hold borrowed books or unpaid lost books (no filter)
+      function getConcernedLoansForPrint() {
+        return state.loans
+          .filter((l) => {
+            if (l.status === 'in_use') return true;
+            if (l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus !== 'paid') return true;
+            return false;
+          })
+          .sort((a, b) => {
+            // Put Blacklisted first, then Waiting, then In Use, then by student name
+            const rank = (loan) => {
+              if (loan.status === 'lost' && loan.lostInfo && loan.lostInfo.paymentStatus === 'deadline') return 0;
+              if (loan.status === 'lost' && loan.lostInfo && loan.lostInfo.paymentStatus === 'pending') return 1;
+              return 2;
+            };
+            const diff = rank(a) - rank(b);
+            if (diff !== 0) return diff;
+            const sa = (getStudentById(a.studentId)?.fullName || '').toLowerCase();
+            const sb = (getStudentById(b.studentId)?.fullName || '').toLowerCase();
+            return sa.localeCompare(sb);
+          });
+      }
+
+      function computeStats() {
+        const totalBooksInLibrary = state.books.reduce((sum, b) => sum + (Number(b.totalCopies) || 0), 0);
+        const lentUnreturned = state.loans.filter((l) => l.status === 'in_use').length;
+        const lostPending = state.loans.filter((l) => l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus === 'pending').length;
+        const lostDeadline = state.loans.filter((l) => l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus === 'deadline').length;
+        const lostUnpaid = lostPending + lostDeadline;
+        const lostPaid = state.loans.filter((l) => l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus === 'paid').length;
+        const returnedCount = state.loans.filter((l) => l.status === 'returned').length;
+        const availableInStore = Math.max(0, totalBooksInLibrary - lentUnreturned - lostUnpaid);
+        const blacklistedStudents = state.students.filter((s) => evaluateStudentEligibility(s.id).standing === 'blacklisted').length;
+        return {
+          totalBooksInLibrary,
+          lentUnreturned,
+          lostUnpaid,
+          lostPending,
+          lostDeadline,
+          lostPaid,
+          returnedCount,
+          availableInStore,
+          blacklistedStudents,
+          totalTitles: state.books.length,
+          totalStudents: state.students.length
+        };
+      }
+
+      /* ==================== TOAST & MODAL HELPERS ==================== */
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const colors = {
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white',
+          warning: 'bg-amber-600 text-white',
+          info: 'bg-slate-800 text-white'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto rounded-xl px-4 py-3 text-sm font-medium shadow-lg flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+        el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-1');
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function openModal(html, maxWidthClass = 'max-w-xl') {
+        const backdrop = document.getElementById('modal-backdrop');
+        const panel = document.getElementById('modal-panel');
+        panel.className = `bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidthClass} overflow-hidden my-auto`;
+        panel.innerHTML = html;
+        backdrop.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        const backdrop = document.getElementById('modal-backdrop');
+        backdrop.classList.add('hidden');
+        document.getElementById('modal-panel').innerHTML = '';
+      }
+
+      /* ==================== STATUS BADGES ==================== */
+
+      function renderLoanStatusBadge(loan) {
+        if (loan.status === 'in_use') {
+          return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>Pending &amp; In Use</span>`;
+        }
+        if (loan.status === 'returned') {
+          return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Returned</span>`;
+        }
+        if (loan.status === 'lost' && loan.lostInfo) {
+          if (loan.lostInfo.paymentStatus === 'paid') {
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Lost — Paid</span>`;
+          }
+          if (loan.lostInfo.paymentStatus === 'pending') {
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Lost &amp; Waiting</span>`;
+          }
+          return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>Lost &amp; Blacklisted</span>`;
+        }
+        return `<span class="text-xs text-slate-500">—</span>`;
+      }
+
+      /* ==================== VIEWS RENDERING ==================== */
+
+      function renderNavState() {
+        const stats = computeStats();
+        document.getElementById('nav-badge-lent').textContent = stats.lentUnreturned;
+        document.getElementById('nav-badge-lost').textContent = stats.lostUnpaid;
+
+        const blBadge = document.getElementById('nav-badge-blacklisted');
+        if (stats.blacklistedStudents > 0) {
+          blBadge.textContent = stats.blacklistedStudents;
+          blBadge.classList.remove('hidden');
+        } else {
+          blBadge.classList.add('hidden');
+        }
+
+        const meta = {
+          statistics: {
+            title: 'Library Statistics',
+            subtitle: 'Overview of lent & unreturned books, lost & unpaid books, and total library inventory'
+          },
+          loans: {
+            title: 'Borrow & Loans',
+            subtitle: 'Issue books (max 2 per student), record returns, and flag lost books'
+          },
+          lost: {
+            title: 'Lost Books Tracker',
+            subtitle: 'Track payment dates, pending payments, blacklisted deadlines, and librarian reviews'
+          },
+          catalog: {
+            title: 'Books Catalog',
+            subtitle: 'Manage library titles, authors, and available stock'
+          },
+          students: {
+            title: 'Students & Standing',
+            subtitle: 'View student borrowing limits, probation rules, and blacklisted accounts'
+          }
+        };
+
+        const current = meta[uiState.activeView] || meta.statistics;
+        document.getElementById('page-title').textContent = current.title;
+        document.getElementById('page-subtitle').textContent = current.subtitle;
+
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const isActive = btn.dataset.nav === uiState.activeView;
+          btn.className = isActive
+            ? 'nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white shadow-sm transition-colors cursor-pointer'
+            : 'nav-btn w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer';
+        });
+      }
+
+      function renderStatisticsView() {
+        const stats = computeStats();
+        const total = Math.max(stats.totalBooksInLibrary, 1);
+        const pctAvailable = Math.round((stats.availableInStore / total) * 100);
+        const pctLent = Math.round((stats.lentUnreturned / total) * 100);
+        const pctLost = Math.max(0, 100 - pctAvailable - pctLent);
+
+        const urgentLost = state.loans.filter(
+          (l) => l.status === 'lost' && l.lostInfo && l.lostInfo.paymentStatus !== 'paid'
+        );
+
+        return `
+          <div class="space-y-6">
+            <!-- Primary 3 Requested Statistics -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">Lent &amp; Unreturned</p>
+                    <p class="text-3xl font-extrabold text-slate-900 mt-2">${stats.lentUnreturned}</p>
+                    <p class="text-xs text-slate-500 mt-1">Books currently kept by students</p>
+                  </div>
+                  <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="text-slate-500">${stats.returnedCount} returned to date</span>
+                  <button type="button" data-nav="loans" class="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer">View loans &rarr;</button>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-rose-700">Lost &amp; Unpaid</p>
+                    <p class="text-3xl font-extrabold text-slate-900 mt-2">${stats.lostUnpaid}</p>
+                    <p class="text-xs text-slate-500 mt-1">Out of store &amp; awaiting payment</p>
+                  </div>
+                  <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="text-slate-500">${stats.lostPending} pending &middot; <strong class="text-rose-600">${stats.lostDeadline} deadline</strong></span>
+                  <button type="button" data-nav="lost" class="font-semibold text-rose-600 hover:text-rose-700 cursor-pointer">Manage lost &rarr;</button>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">Total Books in Library</p>
+                    <p class="text-3xl font-extrabold text-slate-900 mt-2">${stats.totalBooksInLibrary}</p>
+                    <p class="text-xs text-slate-500 mt-1">Across ${stats.totalTitles} catalog titles</p>
+                  </div>
+                  <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+                    </svg>
+                  </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="text-emerald-700 font-medium">${stats.availableInStore} available on shelves</span>
+                  <button type="button" data-nav="catalog" class="font-semibold text-brand-600 hover:text-brand-700 cursor-pointer">View catalog &rarr;</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Inventory Distribution Bar -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Library Stock Distribution</h2>
+                  <p class="text-xs text-slate-500">Breakdown of all ${stats.totalBooksInLibrary} books in the library</p>
+                </div>
+                <button type="button" data-action="open-print-preview" class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                  </svg>
+                  Print Concerned Students Notice
+                </button>
+              </div>
+              <div class="w-full h-4 rounded-full bg-slate-100 overflow-hidden flex">
+                <div style="width: ${pctAvailable}%" class="bg-emerald-500 h-full transition-all" title="Available on Shelves"></div>
+                <div style="width: ${pctLent}%" class="bg-blue-500 h-full transition-all" title="Lent & Unreturned"></div>
+                <div style="width: ${pctLost}%" class="bg-rose-500 h-full transition-all" title="Lost & Unpaid"></div>
+              </div>
+              <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                  <span class="text-slate-600">Available on Shelves:</span>
+                  <strong class="text-slate-900 ml-auto">${stats.availableInStore} (${pctAvailable}%)</strong>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                  <span class="text-slate-600">Lent &amp; Unreturned:</span>
+                  <strong class="text-slate-900 ml-auto">${stats.lentUnreturned} (${pctLent}%)</strong>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
+                  <span class="text-slate-600">Lost &amp; Unpaid:</span>
+                  <strong class="text-slate-900 ml-auto">${stats.lostUnpaid} (${pctLost}%)</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Secondary Metrics + Action Needed -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+                <h2 class="text-sm font-bold text-slate-900">Accountability Summary</h2>
+                <div class="flex items-center justify-between py-2 border-b border-slate-100 text-sm">
+                  <span class="text-slate-600">Blacklisted Students</span>
+                  <span class="font-bold ${stats.blacklistedStudents > 0 ? 'text-rose-600' : 'text-emerald-600'}">${stats.blacklistedStudents}</span>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-100 text-sm">
+                  <span class="text-slate-600">Lost Books — Paid</span>
+                  <span class="font-bold text-emerald-700">${stats.lostPaid}</span>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-100 text-sm">
+                  <span class="text-slate-600">Lost Books — Pending</span>
+                  <span class="font-bold text-amber-600">${stats.lostPending}</span>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-100 text-sm">
+                  <span class="text-slate-600">Lost Books — Deadline</span>
+                  <span class="font-bold text-rose-600">${stats.lostDeadline}</span>
+                </div>
+                <div class="flex items-center justify-between py-2 border-b border-slate-100 text-sm">
+                  <span class="text-slate-600">Registered Students</span>
+                  <span class="font-bold text-slate-900">${stats.totalStudents}</span>
+                </div>
+                <div class="flex items-center justify-between py-2 text-sm">
+                  <span class="text-slate-600">Total Loan Records</span>
+                  <span class="font-bold text-slate-900">${state.loans.length}</span>
+                </div>
+              </div>
+
+              <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900">Unpaid Lost Books Requiring Attention</h2>
+                    <p class="text-xs text-slate-500">Students with pending payment dates or blacklisted deadlines</p>
+                  </div>
+                  <button type="button" data-nav="lost" class="text-xs font-semibold text-brand-600 hover:text-brand-700 cursor-pointer">Open Lost Books</button>
+                </div>
+                ${urgentLost.length === 0 ? `
+                  <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-5 text-center text-sm text-emerald-800">
+                    All lost books are settled. No unpaid or blacklisted cases right now.
+                  </div>
+                ` : `
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                      <thead>
+                        <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                          <th class="py-2 pr-3 font-semibold">Student</th>
+                          <th class="py-2 pr-3 font-semibold">Book</th>
+                          <th class="py-2 pr-3 font-semibold">Payment Deadline</th>
+                          <th class="py-2 pr-3 font-semibold">Status</th>
+                          <th class="py-2 text-right font-semibold">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        ${urgentLost.map((loan) => {
+                          const s = getStudentById(loan.studentId);
+                          const b = getBookById(loan.bookId);
+                          const isDeadline = loan.lostInfo.paymentStatus === 'deadline';
+                          return `
+                            <tr class="hover:bg-slate-50/70">
+                              <td class="py-2.5 pr-3">
+                                <div class="font-semibold text-slate-900">${escapeHtml(s ? s.fullName : 'Unknown')}</div>
+                                <div class="text-xs text-slate-500">${escapeHtml(s ? s.classGrade : '')}</div>
+                              </td>
+                              <td class="py-2.5 pr-3">
+                                <div class="font-medium text-slate-800">${escapeHtml(b ? b.title : 'Unknown')}</div>
+                                <div class="text-xs text-slate-500">${escapeHtml(b ? b.author : '')}</div>
+                              </td>
+                              <td class="py-2.5 pr-3 text-xs font-medium ${isDeadline ? 'text-rose-600' : 'text-slate-700'}">
+                                ${formatDate(loan.lostInfo.paymentDeadline)}
+                              </td>
+                              <td class="py-2.5 pr-3">${renderLoanStatusBadge(loan)}</td>
+                              <td class="py-2.5 text-right whitespace-nowrap">
+                                <button type="button" data-action="mark-paid" data-loan-id="${loan.id}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg cursor-pointer">
+                                  Mark Paid
+                                </button>
+                              </td>
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderLoansView() {
+        const query = uiState.loanSearch.trim().toLowerCase();
+        const filtered = state.loans
+          .filter((l) => {
+            if (uiState.loanFilter !== 'all' && l.status !== uiState.loanFilter) return false;
+            if (!query) return true;
+            const s = getStudentById(l.studentId);
+            const b = getBookById(l.bookId);
+            const hay = `${s ? s.fullName : ''} ${s ? s.classGrade : ''} ${b ? b.title : ''} ${b ? b.author : ''}`.toLowerCase();
+            return hay.includes(query);
+          })
+          .sort((a, b) => (b.borrowedDate || '').localeCompare(a.borrowedDate || ''));
+
+        const counts = {
+          all: state.loans.length,
+          in_use: state.loans.filter((l) => l.status === 'in_use').length,
+          returned: state.loans.filter((l) => l.status === 'returned').length,
+          lost: state.loans.filter((l) => l.status === 'lost').length,
+        };
+
+        return `
+          <div class="space-y-5">
+            <!-- Controls Bar -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${[
+                  ['all', `All Loans (${counts.all})`],
+                  ['in_use', `Given / In Use (${counts.in_use})`],
+                  ['returned', `Returned (${counts.returned})`],
+                  ['lost', `Lost (${counts.lost})`]
+                ].map(([key, label]) => `
+                  <button type="button" data-loan-filter="${key}" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    uiState.loanFilter === key
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }">${label}</button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-2.5">
+                <div class="relative flex-1 md:w-64">
+                  <input
+                    id="loan-search-input"
+                    type="text"
+                    value="${escapeHtml(uiState.loanSearch)}"
+                    placeholder="Search student, class, book..."
+                    class="w-full rounded-xl border border-slate-300 pl-3.5 pr-3 py-2 text-xs text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+                <button type="button" data-action="open-issue-modal" class="shrink-0 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer">
+                  + Issue Book
+                </button>
+              </div>
+            </div>
+
+            <!-- Loans Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Student &amp; Class</th>
+                      <th class="px-4 py-3 font-semibold">Book Details</th>
+                      <th class="px-4 py-3 font-semibold">Borrowed Date</th>
+                      <th class="px-4 py-3 font-semibold">Expected Return</th>
+                      <th class="px-4 py-3 font-semibold">Status</th>
+                      <th class="px-4 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filtered.length === 0 ? `
+                      <tr>
+                        <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">No loan records match your filter.</td>
+                      </tr>
+                    ` : filtered.map((loan) => {
+                      const s = getStudentById(loan.studentId);
+                      const b = getBookById(loan.bookId);
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-900">${escapeHtml(s ? s.fullName : 'Unknown')}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(s ? s.classGrade : '')}</div>
+                          </td>
+                          <td class="px-4 py-3">
+                            <div class="font-medium text-slate-900">${escapeHtml(b ? b.title : 'Unknown')}</div>
+                            <div class="text-xs text-slate-500">by ${escapeHtml(b ? b.author : '')}</div>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">${formatDate(loan.borrowedDate)}</td>
+                          <td class="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                            ${formatDate(loan.expectedReturnDate)}
+                            ${loan.status === 'returned' && loan.returnedDate ? `<div class="text-[11px] text-emerald-600">Returned ${formatDate(loan.returnedDate)}</div>` : ''}
+                          </td>
+                          <td class="px-4 py-3 whitespace-nowrap">${renderLoanStatusBadge(loan)}</td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            ${loan.status === 'in_use' ? `
+                              <div class="inline-flex items-center gap-1.5">
+                                <button type="button" data-action="mark-returned" data-loan-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer">
+                                  Return
+                                </button>
+                                <button type="button" data-action="open-lost-modal" data-loan-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">
+                                  Mark Lost
+                                </button>
+                              </div>
+                            ` : loan.status === 'lost' ? `
+                              <button type="button" data-nav="lost" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">
+                                Manage in Lost &rarr;
+                              </button>
+                            ` : `
+                              <span class="text-xs text-slate-400">Completed</span>
+                            `}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderLostBooksView() {
+        const lostLoans = state.loans.filter((l) => l.status === 'lost' && l.lostInfo);
+        const counts = {
+          all: lostLoans.length,
+          pending: lostLoans.filter((l) => l.lostInfo.paymentStatus === 'pending').length,
+          deadline: lostLoans.filter((l) => l.lostInfo.paymentStatus === 'deadline').length,
+          paid: lostLoans.filter((l) => l.lostInfo.paymentStatus === 'paid').length,
+        };
+
+        const filtered = lostLoans.filter((l) => {
+          if (uiState.lostFilter === 'all') return true;
+          return l.lostInfo.paymentStatus === uiState.lostFilter;
+        });
+
+        return `
+          <div class="space-y-5">
+            <!-- Lost Policy Banner -->
+            <div class="bg-slate-900 text-slate-100 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <h2 class="text-sm font-bold text-white">Lost Book Policy &amp; Payment Statuses</h2>
+                <p class="text-xs text-slate-300 leading-relaxed max-w-3xl">
+                  <strong class="text-emerald-300">Paid:</strong> Cleared (on-time payment restores normal status).
+                  <strong class="text-amber-300 ml-1">Pending:</strong> Informed to pay before deadline (student not blacklisted yet).
+                  <strong class="text-rose-300 ml-1">Deadline:</strong> Denied or missed payment date — student is <strong>blacklisted</strong> until librarian review.
+                </p>
+              </div>
+              <button type="button" data-action="open-print-preview" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer">
+                Print Concerned List
+              </button>
+            </div>
+
+            <!-- Filter Pills -->
+            <div class="flex flex-wrap items-center gap-2">
+              ${[
+                ['all', `All Lost (${counts.all})`],
+                ['pending', `Pending (${counts.pending})`],
+                ['deadline', `Deadline / Blacklisted (${counts.deadline})`],
+                ['paid', `Paid (${counts.paid})`]
+              ].map(([key, label]) => `
+                <button type="button" data-lost-filter="${key}" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  uiState.lostFilter === key
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }">${label}</button>
+              `).join('')}
+            </div>
+
+            <!-- Lost Books Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Student</th>
+                      <th class="px-4 py-3 font-semibold">Lost Book</th>
+                      <th class="px-4 py-3 font-semibold">Payment Date / Deadline</th>
+                      <th class="px-4 py-3 font-semibold">Payment Status</th>
+                      <th class="px-4 py-3 font-semibold">Notes</th>
+                      <th class="px-4 py-3 text-right font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filtered.length === 0 ? `
+                      <tr>
+                        <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">No lost book records in this category.</td>
+                      </tr>
+                    ` : filtered.map((loan) => {
+                      const s = getStudentById(loan.studentId);
+                      const b = getBookById(loan.bookId);
+                      const info = loan.lostInfo;
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3">
+                            <div class="font-semibold text-slate-900">${escapeHtml(s ? s.fullName : 'Unknown')}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(s ? s.classGrade : '')}</div>
+                          </td>
+                          <td class="px-4 py-3">
+                            <div class="font-medium text-slate-900">${escapeHtml(b ? b.title : 'Unknown')}</div>
+                            <div class="text-xs text-slate-500">by ${escapeHtml(b ? b.author : '')}</div>
+                          </td>
+                          <td class="px-4 py-3 text-xs whitespace-nowrap">
+                            <div class="font-semibold ${info.paymentStatus === 'deadline' ? 'text-rose-600' : 'text-slate-800'}">
+                              Due: ${formatDate(info.paymentDeadline)}
+                            </div>
+                            <div class="text-[11px] text-slate-500">Marked lost: ${formatDate(info.markedLostDate)}</div>
+                            ${info.paidDate ? `<div class="text-[11px] text-emerald-700 font-medium">Paid: ${formatDate(info.paidDate)}${info.paidAfterDeadline ? ' (Late)' : ''}</div>` : ''}
+                          </td>
+                          <td class="px-4 py-3 whitespace-nowrap">
+                            ${renderLoanStatusBadge(loan)}
+                            ${info.paidAfterDeadline ? `<div class="text-[11px] text-amber-700 mt-1 font-medium">Paid after deadline</div>` : ''}
+                          </td>
+                          <td class="px-4 py-3 text-xs text-slate-600 max-w-xs">${escapeHtml(info.note || '—')}</td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex flex-wrap justify-end gap-1.5">
+                              ${info.paymentStatus === 'pending' ? `
+                                <button type="button" data-action="mark-paid" data-loan-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer">
+                                  Mark Paid
+                                </button>
+                                <button type="button" data-action="mark-deadline" data-loan-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">
+                                  Mark Denied / Deadline
+                                </button>
+                              ` : info.paymentStatus === 'deadline' ? `
+                                <button type="button" data-action="mark-paid" data-loan-id="${loan.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">
+                                  Paid Late &amp; Review
+                                </button>
+                                <button type="button" data-action="open-review-modal" data-student-id="${loan.studentId}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">
+                                  Review Student
+                                </button>
+                              ` : `
+                                ${info.paidAfterDeadline ? `
+                                  <button type="button" data-action="open-review-modal" data-student-id="${loan.studentId}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer">
+                                    Adjust Policy
+                                  </button>
+                                ` : `<span class="text-xs text-emerald-600 font-medium">Cleared</span>`}
+                              `}
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderCatalogView() {
+        const query = uiState.catalogSearch.trim().toLowerCase();
+        const filtered = state.books.filter((b) => {
+          if (!query) return true;
+          return `${b.title} ${b.author}`.toLowerCase().includes(query);
+        });
+
+        return `
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <input
+                id="catalog-search-input"
+                type="text"
+                value="${escapeHtml(uiState.catalogSearch)}"
+                placeholder="Search book title or author..."
+                class="w-full sm:w-72 rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+              <button type="button" data-action="open-add-book-modal" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer">
+                + Add Book to Library
+              </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Book Name</th>
+                      <th class="px-4 py-3 font-semibold">Book Author</th>
+                      <th class="px-4 py-3 font-semibold text-center">Total Copies</th>
+                      <th class="px-4 py-3 font-semibold text-center">Available</th>
+                      <th class="px-4 py-3 font-semibold text-center">Lent</th>
+                      <th class="px-4 py-3 font-semibold text-center">Lost (Unpaid)</th>
+                      <th class="px-4 py-3 text-right font-semibold">Stock</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filtered.length === 0 ? `
+                      <tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-500">No books found.</td></tr>
+                    ` : filtered.map((book) => {
+                      const avail = getBookAvailability(book.id);
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(book.title)}</td>
+                          <td class="px-4 py-3 text-slate-600">${escapeHtml(book.author)}</td>
+                          <td class="px-4 py-3 text-center font-semibold text-slate-900">${avail.total}</td>
+                          <td class="px-4 py-3 text-center">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${avail.available > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+                              ${avail.available}
+                            </span>
+                          </td>
+                          <td class="px-4 py-3 text-center text-blue-700 font-medium">${avail.lent}</td>
+                          <td class="px-4 py-3 text-center text-rose-600 font-medium">${avail.lostUnpaid}</td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button type="button" data-action="add-copy" data-book-id="${book.id}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">+1 Copy</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStudentsView() {
+        const query = uiState.studentSearch.trim().toLowerCase();
+        const filtered = state.students.filter((s) => {
+          if (!query) return true;
+          return `${s.fullName} ${s.classGrade}`.toLowerCase().includes(query);
+        });
+
+        return `
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <input
+                id="student-search-input"
+                type="text"
+                value="${escapeHtml(uiState.studentSearch)}"
+                placeholder="Search student full name or class/grade..."
+                class="w-full sm:w-72 rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+              <button type="button" data-action="open-add-student-modal" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer">
+                + Register Student
+              </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Full Name</th>
+                      <th class="px-4 py-3 font-semibold">Class / Grade</th>
+                      <th class="px-4 py-3 font-semibold text-center">Borrowed / Limit</th>
+                      <th class="px-4 py-3 font-semibold">Standing</th>
+                      <th class="px-4 py-3 font-semibold">Librarian Note</th>
+                      <th class="px-4 py-3 text-right font-semibold">Review</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${filtered.length === 0 ? `
+                      <tr><td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">No students match your search.</td></tr>
+                    ` : filtered.map((student) => {
+                      const elig = evaluateStudentEligibility(student.id);
+                      const badgeMap = {
+                        blacklisted: 'bg-rose-50 text-rose-700 border-rose-200',
+                        waiting: 'bg-amber-50 text-amber-800 border-amber-200',
+                        probation: 'bg-amber-50 text-amber-800 border-amber-200',
+                        probation_full: 'bg-amber-50 text-amber-800 border-amber-200',
+                        at_limit: 'bg-blue-50 text-blue-700 border-blue-200',
+                        good: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                      };
+                      const cls = badgeMap[elig.standing] || 'bg-slate-100 text-slate-700 border-slate-200';
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(student.fullName)}</td>
+                          <td class="px-4 py-3 text-slate-600 text-xs">${escapeHtml(student.classGrade)}</td>
+                          <td class="px-4 py-3 text-center font-semibold text-slate-800">
+                            ${elig.usedSlots} / ${elig.maxLimit}
+                          </td>
+                          <td class="px-4 py-3 whitespace-nowrap">
+                            <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(elig.label)}</span>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-slate-500 max-w-xs">${escapeHtml(student.reviewNote || '—')}</td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button type="button" data-action="open-review-modal" data-student-id="${student.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                              Review Policy
+                            </button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderApp() {
+        syncDeadlines();
+        renderNavState();
+        const main = document.getElementById('main-content');
+        if (uiState.activeView === 'statistics') main.innerHTML = renderStatisticsView();
+        else if (uiState.activeView === 'loans') main.innerHTML = renderLoansView();
+        else if (uiState.activeView === 'lost') main.innerHTML = renderLostBooksView();
+        else if (uiState.activeView === 'catalog') main.innerHTML = renderCatalogView();
+        else if (uiState.activeView === 'students') main.innerHTML = renderStudentsView();
+
+        renderPrintSheetDOM();
+        bindDynamicInputs();
+      }
+
+      function bindDynamicInputs() {
+        const loanSearch = document.getElementById('loan-search-input');
+        if (loanSearch) {
+          loanSearch.addEventListener('input', (e) => {
+            uiState.loanSearch = e.target.value;
+            renderApp();
+            const el = document.getElementById('loan-search-input');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+        }
+        const catalogSearch = document.getElementById('catalog-search-input');
+        if (catalogSearch) {
+          catalogSearch.addEventListener('input', (e) => {
+            uiState.catalogSearch = e.target.value;
+            renderApp();
+            const el = document.getElementById('catalog-search-input');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+        }
+        const studentSearch = document.getElementById('student-search-input');
+        if (studentSearch) {
+          studentSearch.addEventListener('input', (e) => {
+            uiState.studentSearch = e.target.value;
+            renderApp();
+            const el = document.getElementById('student-search-input');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+        }
+      }
+
+      /* ==================== PRINT SHEET & PREVIEW MODAL ==================== */
+
+      function renderPrintSheetDOM() {
+        const rows = getConcernedLoansForPrint();
+        const todayFormatted = formatDate(getTodayISO());
+        const sheet = document.getElementById('print-sheet');
+        sheet.innerHTML = `
+          <div style="padding: 12px 4px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px;">
+              <div>
+                <h1 style="margin:0; font-size:20px; font-weight:800;">LabGuard — Catholic University of Rwanda (CUR) Library Notice</h1>
+                <p style="margin:3px 0 0 0; font-size:12px;">Students With Borrowed &amp; Concerned Library Books</p>
+              </div>
+              <div style="text-align:right; font-size:11px;">
+                <div><strong>Date Printed:</strong> ${todayFormatted}</div>
+                <div><strong>Total Entries:</strong> ${rows.length}</div>
+              </div>
+            </div>
+            <div style="border: 1px solid #334155; background-color: #f8fafc; padding: 8px 10px; margin-bottom: 12px; font-size: 10.5px; line-height: 1.45;">
+              <div style="font-weight: 700; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.03em;">Lost Book Policy &amp; Payment Statuses</div>
+              <div>
+                <strong>Paid:</strong> Cleared (on-time payment restores normal status).
+                <strong style="margin-left: 6px;">Pending:</strong> Informed to pay before deadline (student not blacklisted yet).
+                <strong style="margin-left: 6px;">Deadline:</strong> Denied or missed payment date &mdash; student is blacklisted until librarian review.
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:28px;">#</th>
+                  <th>Student Full Name</th>
+                  <th>Class / Grade</th>
+                  <th>Book Name</th>
+                  <th>Book Author</th>
+                  <th>Borrowed Date</th>
+                  <th>Expected Return</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.length === 0 ? `
+                  <tr><td colspan="8" style="text-align:center; padding:16px;">No students currently have unreturned or unpaid lost books.</td></tr>
+                ` : rows.map((loan, idx) => {
+                  const s = getStudentById(loan.studentId);
+                  const b = getBookById(loan.bookId);
+                  const statusLabel = getConcernedStatusLabel(loan);
+                  const isBlacklisted = statusLabel === 'Lost & Blacklisted';
+                  return `
+                    <tr>
+                      <td>${idx + 1}</td>
+                      <td><strong>${escapeHtml(s ? s.fullName : 'Unknown')}</strong></td>
+                      <td>${escapeHtml(s ? s.classGrade : '')}</td>
+                      <td>${escapeHtml(b ? b.title : 'Unknown')}</td>
+                      <td>${escapeHtml(b ? b.author : '')}</td>
+                      <td>${formatDate(loan.borrowedDate)}</td>
+                      <td>${formatDate(loan.expectedReturnDate)}</td>
+                      <td class="${isBlacklisted ? 'print-badge-blacklisted' : ''}">${escapeHtml(statusLabel)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+            <div style="margin-top: 28px; display:flex; justify-content:space-between; align-items:flex-end; font-size:11px; gap: 24px;">
+              <div>
+                <div style="margin-bottom: 24px;">Librarian Name &amp; Signature: ____________________________</div>
+                <div style="color:#475569; font-size:10px;">Posted / Distributed by LabGuard &mdash; CUR Library System</div>
+              </div>
+              <div style="width: 170px; height: 78px; border: 1.5px dashed #334155; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10px; font-weight:600; color:#475569; padding: 6px;">
+                Official Library<br/>Stamp
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function openPrintPreviewModal() {
+        renderPrintSheetDOM();
+        const rows = getConcernedLoansForPrint();
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Print Concerned Students Notice</h3>
+              <p class="text-xs text-slate-500">All students who currently hold borrowed or unpaid lost books (${rows.length} entries, no filter)</p>
+            </div>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="p-6 max-h-[65vh] overflow-y-auto space-y-4">
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 leading-relaxed">
+              <div class="font-bold text-slate-900 mb-1">Lost Book Policy &amp; Payment Statuses</div>
+              <strong>Paid:</strong> Cleared (on-time payment restores normal status).
+              <strong class="ml-1">Pending:</strong> Informed to pay before deadline (student not blacklisted yet).
+              <strong class="ml-1">Deadline:</strong> Denied or missed payment date &mdash; student is blacklisted until librarian review.
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 border-b border-slate-200 text-slate-700 uppercase">
+                  <tr>
+                    <th class="px-3 py-2.5 font-semibold">#</th>
+                    <th class="px-3 py-2.5 font-semibold">Student Name</th>
+                    <th class="px-3 py-2.5 font-semibold">Class / Grade</th>
+                    <th class="px-3 py-2.5 font-semibold">Book Name</th>
+                    <th class="px-3 py-2.5 font-semibold">Book Author</th>
+                    <th class="px-3 py-2.5 font-semibold">Borrowed</th>
+                    <th class="px-3 py-2.5 font-semibold">Expected Return</th>
+                    <th class="px-3 py-2.5 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${rows.length === 0 ? `
+                    <tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No students currently have borrowed or lost books.</td></tr>
+                  ` : rows.map((loan, i) => {
+                    const s = getStudentById(loan.studentId);
+                    const b = getBookById(loan.bookId);
+                    return `
+                      <tr>
+                        <td class="px-3 py-2 text-slate-500">${i + 1}</td>
+                        <td class="px-3 py-2 font-semibold text-slate-900">${escapeHtml(s ? s.fullName : 'Unknown')}</td>
+                        <td class="px-3 py-2 text-slate-600">${escapeHtml(s ? s.classGrade : '')}</td>
+                        <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(b ? b.title : 'Unknown')}</td>
+                        <td class="px-3 py-2 text-slate-600">${escapeHtml(b ? b.author : '')}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-slate-700">${formatDate(loan.borrowedDate)}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-slate-700">${formatDate(loan.expectedReturnDate)}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${renderLoanStatusBadge(loan)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+            <span class="text-xs text-slate-500">Formats cleanly for notice board posting or hard-copy handouts.</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Close</button>
+              <button type="button" id="trigger-print-btn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                Print Hard Copy
+              </button>
+            </div>
+          </div>
+        `, 'max-w-4xl');
+
+        const printBtn = document.getElementById('trigger-print-btn');
+        if (printBtn) {
+          printBtn.addEventListener('click', () => {
+            window.print();
+          });
+        }
+      }
+
+      /* ==================== MODALS: ISSUE, LOST, REVIEW, ADD BOOK/STUDENT, SETTINGS ==================== */
+
+      function openIssueBookModal() {
+        const today = getTodayISO();
+        const defaultReturn = addDaysISO(today, 14);
+
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Issue a Library Book</h3>
+              <p class="text-xs text-slate-500">Enforces the 2-book limit and blocks blacklisted students</p>
+            </div>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <form id="issue-book-form" class="p-6 space-y-4">
+            <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+              <button type="button" id="mode-existing-btn" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs cursor-pointer">Existing Student</button>
+              <button type="button" id="mode-new-btn" class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">New Student</button>
+            </div>
+
+            <div id="existing-student-fields" class="space-y-2">
+              <label for="issue-student-search" class="block text-xs font-semibold text-slate-700">Search &amp; Select Student</label>
+              <input id="issue-student-search" type="text" autocomplete="off" placeholder="Type student name or class to filter..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
+              <select id="issue-student-select" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none">
+                <option value="">-- Choose a student (${state.students.length} total) --</option>
+                ${state.students.map((s) => `<option value="${s.id}">${escapeHtml(s.fullName)} (${escapeHtml(s.classGrade)})</option>`).join('')}
+              </select>
+            </div>
+
+            <div id="new-student-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="new-student-name" class="block text-xs font-semibold text-slate-700 mb-1">Student Full Name</label>
+                <input id="new-student-name" type="text" placeholder="e.g. Claire Uwimana" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="new-student-class" class="block text-xs font-semibold text-slate-700 mb-1">Class / Grade</label>
+                <input id="new-student-class" type="text" placeholder="e.g. Grade 12 - Science" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <!-- Live Eligibility Status Box -->
+            <div id="eligibility-banner" class="hidden rounded-xl p-3 text-xs font-medium border"></div>
+
+            <div class="space-y-2">
+              <label for="issue-book-search" class="block text-xs font-semibold text-slate-700">Search &amp; Select Book</label>
+              <input id="issue-book-search" type="text" autocomplete="off" placeholder="Type book title or author to filter..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20" />
+              <select id="issue-book-select" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none">
+                <option value="">-- Choose an available book (${state.books.length} titles) --</option>
+                ${state.books.map((b) => {
+                  const av = getBookAvailability(b.id);
+                  return `<option value="${b.id}" ${av.available === 0 ? 'disabled' : ''}>${escapeHtml(b.title)} — ${escapeHtml(b.author)} (${av.available} available)</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="issue-borrow-date" class="block text-xs font-semibold text-slate-700 mb-1">Borrowed Date</label>
+                <input id="issue-borrow-date" type="date" value="${today}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="issue-return-date" class="block text-xs font-semibold text-slate-700 mb-1">Expected Return Date</label>
+                <input id="issue-return-date" type="date" value="${defaultReturn}" min="${today}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-end gap-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+              <button type="submit" id="issue-submit-btn" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer">Confirm &amp; Issue Book</button>
+            </div>
+          </form>
+        `);
+
+        let isNewStudentMode = false;
+        const modeExistingBtn = document.getElementById('mode-existing-btn');
+        const modeNewBtn = document.getElementById('mode-new-btn');
+        const existingFields = document.getElementById('existing-student-fields');
+        const newFields = document.getElementById('new-student-fields');
+        const studentSelect = document.getElementById('issue-student-select');
+        const banner = document.getElementById('eligibility-banner');
+        const submitBtn = document.getElementById('issue-submit-btn');
+
+        function updateEligibilityUI() {
+          if (isNewStudentMode) {
+            banner.className = 'rounded-xl p-3 text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800';
+            banner.textContent = 'New student: eligible to borrow up to 2 books.';
+            banner.classList.remove('hidden');
+            submitBtn.disabled = false;
+            return;
+          }
+          const sid = studentSelect.value;
+          if (!sid) {
+            banner.classList.add('hidden');
+            submitBtn.disabled = false;
+            return;
+          }
+          const elig = evaluateStudentEligibility(sid);
+          banner.classList.remove('hidden');
+          if (!elig.allowed) {
+            banner.className = 'rounded-xl p-3 text-xs font-semibold border bg-rose-50 border-rose-200 text-rose-800';
+            banner.textContent = elig.reason;
+            submitBtn.disabled = true;
+          } else if (elig.standing === 'waiting' || elig.standing === 'probation') {
+            banner.className = 'rounded-xl p-3 text-xs font-medium border bg-amber-50 border-amber-200 text-amber-800';
+            banner.textContent = elig.reason;
+            submitBtn.disabled = false;
+          } else {
+            banner.className = 'rounded-xl p-3 text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800';
+            banner.textContent = elig.reason;
+            submitBtn.disabled = false;
+          }
+        }
+
+        modeExistingBtn.addEventListener('click', () => {
+          isNewStudentMode = false;
+          modeExistingBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs cursor-pointer';
+          modeNewBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer';
+          existingFields.classList.remove('hidden');
+          newFields.classList.add('hidden');
+          updateEligibilityUI();
+        });
+
+        modeNewBtn.addEventListener('click', () => {
+          isNewStudentMode = true;
+          modeNewBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs cursor-pointer';
+          modeExistingBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer';
+          existingFields.classList.add('hidden');
+          newFields.classList.remove('hidden');
+          updateEligibilityUI();
+        });
+
+        studentSelect.addEventListener('change', updateEligibilityUI);
+
+        const studentSearchInput = document.getElementById('issue-student-search');
+        studentSearchInput.addEventListener('input', () => {
+          const q = studentSearchInput.value.trim().toLowerCase();
+          const prevVal = studentSelect.value;
+          const matches = state.students.filter((s) => `${s.fullName} ${s.classGrade}`.toLowerCase().includes(q));
+          studentSelect.innerHTML = `<option value="">-- ${matches.length} matching student(s) --</option>` +
+            matches.map((s) => `<option value="${s.id}">${escapeHtml(s.fullName)} (${escapeHtml(s.classGrade)})</option>`).join('');
+          if (matches.length === 1 && q.length > 0) {
+            studentSelect.value = matches[0].id;
+          } else if (matches.some((s) => s.id === prevVal)) {
+            studentSelect.value = prevVal;
+          }
+          updateEligibilityUI();
+        });
+
+        const bookSearchInput = document.getElementById('issue-book-search');
+        const bookSelect = document.getElementById('issue-book-select');
+        bookSearchInput.addEventListener('input', () => {
+          const q = bookSearchInput.value.trim().toLowerCase();
+          const prevVal = bookSelect.value;
+          const matches = state.books.filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q));
+          bookSelect.innerHTML = `<option value="">-- ${matches.length} matching book(s) --</option>` +
+            matches.map((b) => {
+              const av = getBookAvailability(b.id);
+              return `<option value="${b.id}" ${av.available === 0 ? 'disabled' : ''}>${escapeHtml(b.title)} — ${escapeHtml(b.author)} (${av.available} available)</option>`;
+            }).join('');
+          const firstAvail = matches.find((b) => getBookAvailability(b.id).available > 0);
+          if (matches.length === 1 && firstAvail && q.length > 0) {
+            bookSelect.value = firstAvail.id;
+          } else if (matches.some((b) => b.id === prevVal && getBookAvailability(b.id).available > 0)) {
+            bookSelect.value = prevVal;
+          }
+        });
+
+        const borrowDateInput = document.getElementById('issue-borrow-date');
+        const returnDateInput = document.getElementById('issue-return-date');
+        function syncReturnDateMin() {
+          const minAllowed = borrowDateInput.value && borrowDateInput.value > today ? borrowDateInput.value : today;
+          returnDateInput.min = minAllowed;
+          if (returnDateInput.value && returnDateInput.value < minAllowed) {
+            returnDateInput.value = minAllowed;
+          }
+        }
+        borrowDateInput.addEventListener('change', syncReturnDateMin);
+        syncReturnDateMin();
+
+        document.getElementById('issue-book-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const bookId = document.getElementById('issue-book-select').value;
+          const borrowedDate = document.getElementById('issue-borrow-date').value;
+          const expectedReturnDate = document.getElementById('issue-return-date').value;
+          if (!bookId) { showToast('Please select a book to issue.', 'error'); return; }
+          if (!expectedReturnDate || expectedReturnDate < getTodayISO()) {
+            showToast('Expected return date cannot be in the past.', 'error');
+            return;
+          }
+          if (borrowedDate && expectedReturnDate < borrowedDate) {
+            showToast('Expected return date cannot be earlier than the borrowed date.', 'error');
+            return;
+          }
+
+          const payload = {
+            bookId, borrowedDate, expectedReturnDate, isNewStudent: isNewStudentMode,
+            studentId: isNewStudentMode ? null : studentSelect.value,
+            fullName: isNewStudentMode ? document.getElementById('new-student-name').value.trim() : '',
+            classGrade: isNewStudentMode ? document.getElementById('new-student-class').value.trim() : ''
+          };
+          try {
+            await apiCall('issue_book', payload);
+            closeModal();
+            renderApp();
+            showToast('Book issued and saved to MySQL.', 'success');
+          } catch (ex) {
+            showToast(ex.message, 'error');
+          }
+        });
+      }
+
+      function openMarkLostModal(loanId) {
+        const loan = state.loans.find((l) => l.id === loanId);
+        if (!loan) return;
+        const s = getStudentById(loan.studentId);
+        const b = getBookById(loan.bookId);
+        const defaultDeadline = addDaysISO(getTodayISO(), 7);
+
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50">
+            <div>
+              <h3 class="text-base font-bold text-rose-900">Mark Book as Lost</h3>
+              <p class="text-xs text-rose-700">${escapeHtml(s ? s.fullName : '')} &middot; ${escapeHtml(b ? b.title : '')}</p>
+            </div>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <form id="mark-lost-form" class="p-6 space-y-4">
+            <div>
+              <label for="lost-payment-deadline" class="block text-xs font-semibold text-slate-700 mb-1">Payment Deadline Date</label>
+              <input id="lost-payment-deadline" type="date" value="${defaultDeadline}" min="${getTodayISO()}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              <p class="text-[11px] text-slate-500 mt-1">If unpaid past this date, the student will automatically move to Deadline (Blacklisted).</p>
+            </div>
+            <div>
+              <label for="lost-initial-status" class="block text-xs font-semibold text-slate-700 mb-1">Initial Lost Status</label>
+              <select id="lost-initial-status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="pending">Pending — Informed to pay before deadline (Lost &amp; Waiting)</option>
+                <option value="deadline">Deadline — Denied to pay immediately (Lost &amp; Blacklisted)</option>
+              </select>
+            </div>
+            <div>
+              <label for="lost-note" class="block text-xs font-semibold text-slate-700 mb-1">Note (optional)</label>
+              <input id="lost-note" type="text" placeholder="e.g. Student notified at library desk" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div class="pt-2 flex items-center justify-end gap-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Confirm Lost Book</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('mark-lost-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const paymentDeadline = document.getElementById('lost-payment-deadline').value;
+          const paymentStatus = document.getElementById('lost-initial-status').value;
+          const note = document.getElementById('lost-note').value.trim();
+          if (paymentStatus === 'pending' && paymentDeadline < getTodayISO()) {
+            showToast('Payment deadline cannot be in the past for a Pending lost book.', 'error');
+            return;
+          }
+          try {
+            await apiCall('mark_lost', { loanId, paymentDeadline, paymentStatus, note });
+            closeModal();
+            renderApp();
+            showToast(paymentStatus === 'deadline' ? 'Book marked lost & student blacklisted.' : 'Book moved to Lost Books (Pending payment).', 'warning');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+      }
+
+      function openLibrarianReviewModal(studentId, paidLateContext = false) {
+        const student = getStudentById(studentId);
+        if (!student) return;
+        const elig = evaluateStudentEligibility(studentId);
+
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-amber-50">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Librarian Policy Review</h3>
+              <p class="text-xs text-slate-600">${escapeHtml(student.fullName)} &middot; ${escapeHtml(student.classGrade)}</p>
+            </div>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <form id="review-student-form" class="p-6 space-y-4">
+            ${paidLateContext ? `
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800">
+                <strong>Payment recorded after deadline.</strong> Choose what borrowing privilege applies to this student starting from now:
+              </div>
+            ` : `
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
+                Current standing: <strong>${escapeHtml(elig.label)}</strong> (${elig.usedSlots}/${elig.maxLimit} slots used).
+                ${elig.lostDeadlineCount > 0 ? `<div class="text-rose-600 mt-1">Note: Student still has ${elig.lostDeadlineCount} unpaid deadline lost book(s). Mark them paid in Lost Books to lift automatic blacklist.</div>` : ''}
+              </div>
+            `}
+
+            <div class="space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">Borrowing Decision (Starting From Now)</label>
+              <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                <input type="radio" name="policy-decision" value="allow_2" class="mt-0.5" ${!student.manualBlacklist && student.maxBooks === 2 ? 'checked' : ''} />
+                <div class="text-xs">
+                  <div class="font-semibold text-slate-900">Restore Full Privilege (2 Books Max)</div>
+                  <div class="text-slate-500">Student can borrow up to 2 books normally again.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                <input type="radio" name="policy-decision" value="allow_1" class="mt-0.5" ${!student.manualBlacklist && student.maxBooks === 1 ? 'checked' : ''} />
+                <div class="text-xs">
+                  <div class="font-semibold text-amber-800">Restrict to 1 Book Only (Probation)</div>
+                  <div class="text-slate-500">Allow only 1 borrowed book at a time after late payment.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-2.5 p-3 rounded-xl border border-rose-200 hover:bg-rose-50/40 cursor-pointer">
+                <input type="radio" name="policy-decision" value="blacklist" class="mt-0.5" ${student.manualBlacklist ? 'checked' : ''} />
+                <div class="text-xs">
+                  <div class="font-semibold text-rose-700">Keep Blacklisted (0 Books Allowed)</div>
+                  <div class="text-slate-500">Student remains banned from borrowing any books.</div>
+                </div>
+              </label>
+            </div>
+
+            <div>
+              <label for="review-note-input" class="block text-xs font-semibold text-slate-700 mb-1">Librarian Review Note</label>
+              <input id="review-note-input" type="text" value="${escapeHtml(student.reviewNote || '')}" placeholder="e.g. Allowed 1 book starting today after late payment" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+
+            <div class="pt-2 flex items-center justify-end gap-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Save Decision</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('review-student-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const decision = document.querySelector('input[name="policy-decision"]:checked')?.value || 'allow_2';
+          const reviewNote = document.getElementById('review-note-input').value.trim();
+          try {
+            await apiCall('review_student', { studentId, decision, reviewNote });
+            closeModal();
+            renderApp();
+            showToast(`Updated borrowing policy for ${student.fullName}.`, 'success');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+      }
+
+      function openAddBookModal() {
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h3 class="text-base font-bold text-slate-900">Add Book to Library</h3>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <form id="add-book-form" class="p-6 space-y-4">
+            <div>
+              <label for="book-title-input" class="block text-xs font-semibold text-slate-700 mb-1">Book Name</label>
+              <input id="book-title-input" type="text" required placeholder="e.g. Modern Operating Systems" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="book-author-input" class="block text-xs font-semibold text-slate-700 mb-1">Book Author</label>
+              <input id="book-author-input" type="text" required placeholder="e.g. Andrew S. Tanenbaum" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="book-copies-input" class="block text-xs font-semibold text-slate-700 mb-1">Total Copies</label>
+              <input id="book-copies-input" type="number" min="1" value="3" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div class="pt-2 flex items-center justify-end gap-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer">Add Book</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('add-book-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const title = document.getElementById('book-title-input').value.trim();
+          const author = document.getElementById('book-author-input').value.trim();
+          const totalCopies = Math.max(1, parseInt(document.getElementById('book-copies-input').value, 10) || 1);
+          try {
+            await apiCall('add_book', { title, author, totalCopies });
+            closeModal();
+            renderApp();
+            showToast(`Added "${title}" (${totalCopies} copies).`, 'success');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+      }
+
+      function openAddStudentModal() {
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h3 class="text-base font-bold text-slate-900">Register New Student</h3>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <form id="add-student-form" class="p-6 space-y-4">
+            <div>
+              <label for="reg-student-name" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <input id="reg-student-name" type="text" required placeholder="e.g. David Nkurunziza" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="reg-student-class" class="block text-xs font-semibold text-slate-700 mb-1">Class / Grade</label>
+              <input id="reg-student-class" type="text" required placeholder="e.g. Year 2 — Software Engineering" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div class="pt-2 flex items-center justify-end gap-2">
+              <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer">Save Student</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('add-student-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fullName = document.getElementById('reg-student-name').value.trim();
+          const classGrade = document.getElementById('reg-student-class').value.trim();
+          try {
+            await apiCall('add_student', { fullName, classGrade });
+            closeModal();
+            renderApp();
+            showToast(`Registered ${fullName}.`, 'success');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+      }
+
+      function openSettingsModal() {
+        openModal(`
+          <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <h3 class="text-base font-bold text-slate-900">Admin Settings</h3>
+            <button type="button" data-action="close-modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="p-6 space-y-5">
+            <form id="change-password-form" class="space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Change Librarian Password</h4>
+              <div>
+                <label for="new-admin-pwd" class="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+                <input id="new-admin-pwd" type="password" minlength="4" required placeholder="At least 4 characters" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer">Update Password</button>
+            </form>
+
+            <div class="pt-4 border-t border-slate-200 space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Start Fresh (Go Live)</h4>
+                  <p class="text-xs text-slate-500 mt-0.5">Remove all default/test books, students, and loans. Keeps your admin password.</p>
+                </div>
+                <button type="button" id="clear-all-data-btn" class="shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Clear All Data</button>
+              </div>
+              <div id="clear-confirm-box" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3 flex items-center justify-between gap-3">
+                <span class="text-xs font-medium text-rose-800">Erase all books, students, and loan records?</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" id="cancel-clear-btn" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+                  <button type="button" id="confirm-clear-btn" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Yes, Wipe All</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Demo Data</h4>
+                  <p class="text-xs text-slate-500 mt-0.5">Restore sample books, students, and loans for testing.</p>
+                </div>
+                <button type="button" id="reset-demo-btn" class="shrink-0 px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold cursor-pointer">Restore Sample Data</button>
+              </div>
+            </div>
+          </div>
+        `);
+
+        document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const pwd = document.getElementById('new-admin-pwd').value.trim();
+          try {
+            await apiCall('change_password', { password: pwd });
+            closeModal();
+            showToast('Librarian password updated in MySQL.', 'success');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+
+        document.getElementById('clear-all-data-btn').addEventListener('click', () => {
+          document.getElementById('clear-confirm-box').classList.remove('hidden');
+        });
+
+        document.getElementById('cancel-clear-btn').addEventListener('click', () => {
+          document.getElementById('clear-confirm-box').classList.add('hidden');
+        });
+
+        document.getElementById('confirm-clear-btn').addEventListener('click', async () => {
+          try {
+            await apiCall('clear_all_data', {});
+            closeModal();
+            renderApp();
+            showToast('All default/test data cleared from MySQL. Ready for live use.', 'success');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+
+        document.getElementById('reset-demo-btn').addEventListener('click', async () => {
+          try {
+            await apiCall('reset_sample_data', {});
+            closeModal();
+            renderApp();
+            showToast('Sample data restored in MySQL.', 'info');
+          } catch (ex) { showToast(ex.message, 'error'); }
+        });
+      }
+
+      /* ==================== LOAN ACTIONS ==================== */
+
+      async function handleMarkReturned(loanId) {
+        try {
+          await apiCall('mark_returned', { loanId });
+          renderApp();
+          showToast('Book marked as returned.', 'success');
+        } catch (ex) { showToast(ex.message, 'error'); }
+      }
+
+      async function handleMarkPaid(loanId) {
+        try {
+          const res = await apiCall('mark_paid', { loanId });
+          renderApp();
+          if (res.wasLate) {
+            showToast('Late payment recorded — please review student privilege.', 'warning');
+            openLibrarianReviewModal(res.studentId, true);
+          } else {
+            showToast('Lost book paid on time — student cleared as if nothing happened.', 'success');
+          }
+        } catch (ex) { showToast(ex.message, 'error'); }
+      }
+
+      async function handleMarkDeadline(loanId) {
+        try {
+          await apiCall('mark_deadline', { loanId });
+          renderApp();
+          showToast('Marked as Deadline — student is now blacklisted.', 'error');
+        } catch (ex) { showToast(ex.message, 'error'); }
+      }
+
+      /* ==================== GLOBAL EVENT DELEGATION ==================== */
+
+      function closeMobileSidebar() {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-overlay').classList.add('hidden');
+      }
+
+      document.addEventListener('click', (e) => {
+        const navTarget = e.target.closest('[data-nav]');
+        if (navTarget) {
+          uiState.activeView = navTarget.dataset.nav;
+          closeMobileSidebar();
+          renderApp();
+          return;
+        }
+
+        const loanFilterBtn = e.target.closest('[data-loan-filter]');
+        if (loanFilterBtn) {
+          uiState.loanFilter = loanFilterBtn.dataset.loanFilter;
+          renderApp();
+          return;
+        }
+
+        const lostFilterBtn = e.target.closest('[data-lost-filter]');
+        if (lostFilterBtn) {
+          uiState.lostFilter = lostFilterBtn.dataset.lostFilter;
+          renderApp();
+          return;
+        }
+
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) return;
+        const action = actionEl.dataset.action;
+
+        if (action === 'close-modal') closeModal();
+        else if (action === 'open-issue-modal') openIssueBookModal();
+        else if (action === 'open-print-preview') openPrintPreviewModal();
+        else if (action === 'open-add-book-modal') openAddBookModal();
+        else if (action === 'open-add-student-modal') openAddStudentModal();
+        else if (action === 'open-settings-modal') { closeMobileSidebar(); openSettingsModal(); }
+        else if (action === 'mark-returned') handleMarkReturned(actionEl.dataset.loanId);
+        else if (action === 'open-lost-modal') openMarkLostModal(actionEl.dataset.loanId);
+        else if (action === 'mark-paid') handleMarkPaid(actionEl.dataset.loanId);
+        else if (action === 'mark-deadline') handleMarkDeadline(actionEl.dataset.loanId);
+        else if (action === 'open-review-modal') openLibrarianReviewModal(actionEl.dataset.studentId, false);
+        else if (action === 'add-copy') {
+          apiCall('add_copy', { bookId: actionEl.dataset.bookId })
+            .then(() => { renderApp(); showToast('Added 1 copy to library stock.', 'success'); })
+            .catch((ex) => showToast(ex.message, 'error'));
+        }
+      });
+
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('sidebar-overlay').classList.remove('hidden');
+      });
+      document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+      document.getElementById('sidebar-overlay').addEventListener('click', closeMobileSidebar);
+
+      /* ==================== LOGIN & LOGOUT ==================== */
+
+      function showLoginScreen() {
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('login-password').value = '';
+        document.getElementById('login-error').classList.add('hidden');
+      }
+
+      function showAppShell() {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        renderApp();
+      }
+
+      document.getElementById('toggle-login-pwd').addEventListener('click', () => {
+        const input = document.getElementById('login-password');
+        const showing = input.type === 'password';
+        input.type = showing ? 'text' : 'password';
+        document.getElementById('eye-open-icon').classList.toggle('hidden', showing);
+        document.getElementById('eye-closed-icon').classList.toggle('hidden', !showing);
+      });
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const entered = document.getElementById('login-password').value;
+        const err = document.getElementById('login-error');
+        try {
+          await apiCall('login', { password: entered });
+          err.classList.add('hidden');
+          setAuthenticated(true);
+          showAppShell();
+          showToast('Welcome back to LabGuard (CUR Library).', 'success');
+        } catch (ex) {
+          err.textContent = ex.message || 'Incorrect password. Please try again.';
+          err.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('logout-btn').addEventListener('click', async () => {
+        try { await apiCall('logout', {}); } catch (e) {}
+        setAuthenticated(false);
+        closeMobileSidebar();
+        showLoginScreen();
+      });
+
+      /* ==================== INIT ==================== */
+      (async () => {
+        try {
+          const sess = await apiCall('session');
+          if (sess.authenticated) {
+            await apiCall('bootstrap');
+            setAuthenticated(true);
+            showAppShell();
+            return;
+          }
+        } catch (e) {
+          // Not authenticated or server unreachable
+        }
+        showLoginScreen();
+      })();
+    })();
+  </script>
+</body>
+</html>
